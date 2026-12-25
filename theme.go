@@ -60,7 +60,6 @@ func BuiltinCharacterThemes() []CharacterThemeDef {
 		{ID: "junwei", Name: "骏卫", Group: "active", PaletteName: "铁誓钢青", Primary: "#3f5e5c", DarkPrimary: "#628b88", DefaultFit: "cover", ExpectedWebp: "junwei.webp"},
 		{ID: "minghe", Name: "明河", Group: "active", PaletteName: "奔霆琥珀金", Primary: "#a36e12", DarkPrimary: "#c48d24", DefaultFit: "cover", ExpectedWebp: "minghe.webp"},
 		{ID: "si", Name: "祀", Group: "active", PaletteName: "青葱翠绿", Primary: "#367d4a", DarkPrimary: "#56a86d", DefaultFit: "cover", ExpectedWebp: "si.webp"},
-		{ID: "minimal", Name: "纯色极简", Group: "minimal", PaletteName: "无立绘", Primary: "#5e72e4", DarkPrimary: "#5a6cc5", DefaultFit: "none", ExpectedWebp: ""},
 		// Reserved Sui siblings slots (auto-promoted once <id>.webp is dropped into themesDir)
 		{ID: "shuo", Name: "朔", Group: "sui_reserved", PaletteName: "丘山玄棕", Primary: "#7c5338", DarkPrimary: "#a87654", DefaultFit: "cover", ExpectedWebp: "shuo.webp"},
 		{ID: "wang", Name: "望", Group: "sui_reserved", PaletteName: "阴阳玄墨", Primary: "#4f5560", DarkPrimary: "#858d9b", DefaultFit: "contain", ExpectedWebp: "wang.webp"},
@@ -68,6 +67,8 @@ func BuiltinCharacterThemes() []CharacterThemeDef {
 		{ID: "shu", Name: "黍", Group: "sui_reserved", PaletteName: "麦穗青金", Primary: "#7a8438", DarkPrimary: "#a3ae56", DefaultFit: "contain", ExpectedWebp: "shu.webp"},
 		{ID: "nian", Name: "年", Group: "sui_reserved", PaletteName: "炽铁赤红", Primary: "#d13b2c", DarkPrimary: "#e35a4b", DefaultFit: "contain", ExpectedWebp: "nian.webp"},
 		{ID: "xi", Name: "夕", Group: "sui_reserved", PaletteName: "水墨青绿", Primary: "#2f6f68", DarkPrimary: "#4b968d", DefaultFit: "contain", ExpectedWebp: "xi.webp"},
+		// Pure solid Argon default (always placed last in the primary selector)
+		{ID: "minimal", Name: "纯色极简", Group: "minimal", PaletteName: "无立绘", Primary: "#5e72e4", DarkPrimary: "#5a6cc5", DefaultFit: "none", ExpectedWebp: ""},
 	}
 }
 

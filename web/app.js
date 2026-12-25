@@ -102,7 +102,9 @@
     };
 
     const allThemes = view.themes || [];
-    const primaryThemes = allThemes.filter((t) => !t.is_reserved);
+    const primaryThemes = allThemes
+      .filter((t) => !t.is_reserved)
+      .sort((a, b) => Number(Boolean(a.is_minimal)) - Number(Boolean(b.is_minimal)));
     const reservedThemes = allThemes.filter((t) => t.is_reserved);
 
     grid.innerHTML = primaryThemes.map(renderBtn).join("");
