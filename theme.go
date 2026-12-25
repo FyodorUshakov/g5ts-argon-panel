@@ -62,7 +62,7 @@ func BuiltinCharacterThemes() []CharacterThemeDef {
 		{ID: "si", Name: "祀", Group: "active", PaletteName: "青葱翠绿", Primary: "#367d4a", DarkPrimary: "#56a86d", DefaultFit: "cover", ExpectedWebp: "si.webp"},
 		{ID: "minimal", Name: "纯色极简", Group: "minimal", PaletteName: "无立绘", Primary: "#5e72e4", DarkPrimary: "#5a6cc5", DefaultFit: "none", ExpectedWebp: ""},
 		// Reserved Sui siblings slots (auto-promoted once <id>.webp is dropped into themesDir)
-		{ID: "shuo", Name: "朔", Group: "sui_reserved", PaletteName: "丘山玄棕", Primary: "#7c5338", DarkPrimary: "#a87654", DefaultFit: "contain", ExpectedWebp: "shuo.webp"},
+		{ID: "shuo", Name: "朔", Group: "sui_reserved", PaletteName: "丘山玄棕", Primary: "#7c5338", DarkPrimary: "#a87654", DefaultFit: "cover", ExpectedWebp: "shuo.webp"},
 		{ID: "wang", Name: "望", Group: "sui_reserved", PaletteName: "阴阳玄墨", Primary: "#4f5560", DarkPrimary: "#858d9b", DefaultFit: "contain", ExpectedWebp: "wang.webp"},
 		{ID: "ling", Name: "令", Group: "sui_reserved", PaletteName: "远山天青", Primary: "#3b7aa3", DarkPrimary: "#5fa0cc", DefaultFit: "contain", ExpectedWebp: "ling.webp"},
 		{ID: "shu", Name: "黍", Group: "sui_reserved", PaletteName: "麦穗青金", Primary: "#7a8438", DarkPrimary: "#a3ae56", DefaultFit: "contain", ExpectedWebp: "shu.webp"},
@@ -87,7 +87,7 @@ func NewThemeStore(statePath, themesDir string) *ThemeStore {
 		themesDir: themesDir,
 		data: ThemeStateFile{
 			Version:     1,
-			ActiveID:    "yu",
+			ActiveID:    "minimal",
 			ApplyAccent: boolPtr(true),
 			FitModes:    make(map[string]string),
 		},
@@ -121,7 +121,7 @@ func (ts *ThemeStore) load() {
 		return
 	}
 	if _, ok := findThemeDef(st.ActiveID); !ok {
-		st.ActiveID = "yu"
+		st.ActiveID = "minimal"
 	}
 	if st.ApplyAccent == nil {
 		st.ApplyAccent = boolPtr(true)
@@ -189,7 +189,7 @@ func (ts *ThemeStore) PublicView() ThemePublicView {
 	ts.mu.RUnlock()
 
 	if _, ok := findThemeDef(activeID); !ok {
-		activeID = "yu"
+		activeID = "minimal"
 	}
 
 	defs := BuiltinCharacterThemes()

@@ -15,19 +15,23 @@ func TestThemeStoreRegistryAndLazyAssets(t *testing.T) {
 	ts := NewThemeStore(statePath, themesDir)
 	v := ts.PublicView()
 
-	if v.ActiveID != "yu" || !v.ApplyAccent || v.Active.Primary != "#b8292f" {
-		t.Fatalf("expected default yu #b8292f with apply_accent=true, got active=%+v apply_accent=%v", v.Active, v.ApplyAccent)
+	if v.ActiveID != "minimal" || !v.ApplyAccent || v.Active.Primary != "#5e72e4" {
+		t.Fatalf("expected default minimal #5e72e4 with apply_accent=true, got active=%+v apply_accent=%v", v.Active, v.ApplyAccent)
 	}
 	if v.Active.HasImage || v.Active.ImageURL != "" {
-		t.Fatalf("expected yu graceful no-image fallback when themesDir is empty, got %+v", v.Active)
+		t.Fatalf("expected minimal default to have no image, got %+v", v.Active)
 	}
 	if err := os.WriteFile(filepath.Join(themesDir, "yu.webp"), []byte("RIFFxxxxWEBP"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	v = ts.PublicView()
-	if !v.Active.HasImage || !strings.HasPrefix(v.Active.ImageURL, "/themes/yu.webp?v=") {
-		t.Fatalf("expected external yu.webp auto-detected, got %+v", v.Active)
+	vYu, err := ts.Update("yu", "", nil)
+	if err != nil {
+		t.Fatalf("Update yu failed: %v", err)
 	}
+	if !vYu.Active.HasImage || !strings.HasPrefix(vYu.Active.ImageURL, "/themes/yu.webp?v=") {
+		t.Fatalf("expected external yu.webp auto-detected, got %+v", vYu.Active)
+	}
+	v = vYu
 	if len(v.Themes) != 11 {
 		t.Fatalf("expected 11 themes (yu + junwei + minghe + si + minimal + 6 reserved Sui), got %d", len(v.Themes))
 	}
@@ -56,6 +60,9 @@ func TestThemeStoreRegistryAndLazyAssets(t *testing.T) {
 			if th.FitMode != "cover" || th.IsReserved {
 				t.Fatalf("expected %s default cover and not reserved, got %+v", th.ID, th)
 			}
+		}
+		if th.ID == "shuo" && th.FitMode != "cover" {
+			t.Fatalf("expected shuo default cover, got %+v", th)
 		}
 		if th.Group == "sui_reserved" && !th.IsReserved {
 			t.Fatalf("expected reserved Sui theme %s to have IsReserved=true without image", th.ID)

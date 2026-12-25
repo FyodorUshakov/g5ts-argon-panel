@@ -1291,6 +1291,9 @@ dialog::backdrop {
 .login-page[data-char-bg="si"][data-bg-fit="cover"] .main-bg.argon-background-media img {
   object-position: 4% 45% !important;
 }
+.login-page[data-char-bg="shuo"][data-bg-fit="cover"] .main-bg.argon-background-media img {
+  object-position: 10% 35% !important;
+}
 .login-page[data-bg-fit="cover"] .login-container {
   --blur-opacity: 0.91;
   --blur-radius: 16px;
@@ -1414,6 +1417,9 @@ dialog::backdrop {
   }
   .login-page[data-char-bg="si"][data-bg-fit="cover"] .main-bg.argon-background-media img {
     object-position: 41% 20% !important;
+  }
+  .login-page[data-char-bg="shuo"][data-bg-fit="cover"] .main-bg.argon-background-media img {
+    object-position: 48% 22% !important;
   }
   .login-page[data-bg-fit="none"] .login-fallback-canvas {
     justify-content: flex-start;

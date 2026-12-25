@@ -175,6 +175,6 @@ cat /tmp/z_boot.log
    - 创建 `/etc/init.d/g5ts-panel` 并启用（`START=97`，`USE_PROCD=1`，绑定局域网 `192.168.0.1:<自定义端口，建议小于32768>`，参数 `-mode local -allow-write -poll 5 -mem-limit 12`，不要把面板密码硬编码进启动脚本）；
    - 确保 `/etc_rw/zt_boot.sh` 同步包含 `g5ts-panel` 的 FOTA 复活段。
 4. 验收报告：启动服务后（不重启路由器），检查 `http://192.168.0.1:<端口>/login` 与 `/api/theme` 返回 200，确认监听仅绑定 LAN IP，并汇报进程的 `VmRSS` / `RssAnon` 与路由器 `MemAvailable` 内存占用情况。首次面板默认登录凭据为 `root` / `114514`（登录后可在「系统 -> 管理与重启 -> 面板登录密码」自行修改密码，用户名建议保持 `root` 不动）。
-5. （可选）如果我后续给你提供喜欢的角色立绘图片，请帮我压缩为 2K 以内高清晰度 WebP 后上传至路由器 `/cache/g5ts_themes/<id>.webp`。
+5. （可选）自定义主题：本仓库默认打包的是纯色极简主题（Argon 原生蓝，无任何内置立绘）。如果我想定制自己喜欢的角色主题或登录页背景，直接把需求与原图路径发给你——请你帮我压缩为 2K 以内高品质 WebP 传到路由器 `/cache/g5ts_themes/<id>.webp`，并按需在 `theme.go`、`web/styles.css`（配色变量与桌面/移动端 `object-position` 构图）、`web/index.html`、`web/login.html` 中增改对应主题槽位后重新编译部署。
 ````
 

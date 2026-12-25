@@ -80,13 +80,13 @@ go build -trimpath -ldflags="-s -w" -o g5ts_panel .
     -mem-limit 12
 ```
 
-### 3. 自定义登录页角色立绘（可选）
+### 3. 自定义主题与登录页立绘（默认打包为纯色主题，按需让你的 Agent 定制）
 
-出于版权与仓库体积考量，本仓库不包含第三方游戏官图或同人立绘文件。你可以将压缩后的 `.webp` 放入：
-- 本机开发：`./themes/<id>.webp`
-- 路由器端：`/cache/g5ts_themes/<id>.webp`
+本仓库**默认启用「纯色极简」主题（Argon 原生蓝 `#5e72e4`）**，不包含任何第三方官图或同人立绘文件，开箱即用零外部资源依赖。
 
-内置已注册 ID 包含活跃槽位 `yu` / `junwei` / `minghe` / `si` 以及预留岁家槽位 `shuo` / `wang` / `ling` / `shu` / `nian` / `xi`（放入对应 `<id>.webp` 后自动检测生效，无需重启或改代码）。
+如果你想要自己喜欢的角色配色或登录页背景图，**直接把想法和原图交给你的 AI Agent 定制即可**：
+- 只需放图复用现有槽位：让 Agent 把原图高品质压缩为 `.webp`（建议 2K 以内、`WebP Q84–Q88`）放入本机 `./themes/<id>.webp` 或路由器 `/cache/g5ts_themes/<id>.webp`，面板无需重启即可自动识别并启用。
+- 新增任意自定义角色 / 主题色：让 Agent 同步修改 `theme.go`（注册 ID、色名与默认 `contain`/`cover` 模式）、`web/styles.css`（添加 `:root[data-char-theme="<id>"]` 配色变量及桌面/移动端 `object-position` 焦点微调）以及 `web/index.html`、`web/login.html` 的防闪烁白名单正则，重新编译上传即可。
 
 ---
 

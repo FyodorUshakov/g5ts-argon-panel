@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-cn" data-argon-mode="dark" data-char-theme="yu">
+<html lang="zh-cn" data-argon-mode="dark" data-char-theme="minimal">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,7 +10,7 @@
       if (m === "light" || m === "dark" || m === "normal") {
         document.documentElement.setAttribute("data-argon-mode", m);
       }
-      var ct = localStorage.getItem("argon-char-theme") || "yu";
+      var ct = localStorage.getItem("argon-char-theme") || "minimal";
       var acc = localStorage.getItem("argon-apply-accent");
       if (acc === "0") {
         document.documentElement.setAttribute("data-char-theme", "minimal");
