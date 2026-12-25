@@ -101,6 +101,6 @@ go test -v ./...
 
 ## 致谢与许可
 
-- 本项目源码采用 **[MIT License](LICENSE)** 开源发布。
-- 前端视觉框架与基础样式基于 [jerrykuku/luci-theme-argon](https://github.com/jerrykuku/luci-theme-argon)（v3.2.3，保留其原有 Apache-2.0 许可，详见 [web/argon/LICENSE](web/argon/LICENSE)）。
+- 本项目统一采用 **[Apache License 2.0](LICENSE)** 开源发布（与上游 Argon 主题保持一致）。
+- 前端视觉框架与基础样式基于 [jerrykuku/luci-theme-argon](https://github.com/jerrykuku/luci-theme-argon)（v3.2.3，Apache-2.0 License，详见 [web/argon/LICENSE](web/argon/LICENSE)）。
 - 设备 Root 提权前置方案参考 [mariusangelmann/zte-g5ts-privilege-escalation](https://github.com/mariusangelmann/zte-g5ts-privilege-escalation)。
