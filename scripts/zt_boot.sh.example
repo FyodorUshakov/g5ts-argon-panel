@@ -1,0 +1,220 @@
+#!/bin/sh
+# zt_boot.sh v6 (Sanitized Template)
+#
+# Purpose:
+#   1. Binary/key/config integrity repair for ztessh & ttyd (zero flash writes when healthy)
+#   2. Post-FOTA resurrection of /etc/init.d/{ztessh,ttyd,g5ts-panel} & /etc/rc.d/ symlinks
+#   3. Process lifecycle remains owned exclusively by procd
+#
+# Install location on ZTE G5TS: /etc_rw/zt_boot.sh (chmod 755)
+# Triggered by UCI firewall include:
+#   uci set firewall.zt_guard=include
+#   uci set firewall.zt_guard.type='script'
+#   uci set firewall.zt_guard.path='/etc_rw/zt_boot.sh'
+#   uci set firewall.zt_guard.family='any'
+#   uci set firewall.zt_guard.reload='1'
+#   uci commit firewall
+#
+# Modes:
+#   zt_boot.sh               -> full guard (called by fw3 include 'zt_guard')
+#   zt_boot.sh --repair-only -> file integrity repair only (called by init.d pre-start)
+
+MODE="${1:-full}"
+LOCK=/tmp/zt_boot.lock
+LOG=/tmp/z_boot.log
+OK_MARK=/tmp/z_boot.ok
+
+Z=/etc_rw/ztessh
+SSH_MASTER=/cache/ztessh_master.bin
+SSH_EXPECT="<REPLACE_WITH_SHA256_OF_ZTESSH_MASTER_BIN>"
+HOSTKEY_BAK=/cache/ztessh_hostkey.bak
+
+TTYD_BIN=/usr/local/bin/ttyd
+TTYD_MASTER=/cache/ttyd_master.bin
+TTYD_EXPECT="<REPLACE_WITH_SHA256_OF_TTYD_MASTER_BIN>"
+
+PANEL_BIN=/cache/g5ts_panel
+LAN_IP="192.168.0.1"
+PANEL_PORT="20325"
+TTYD_PORT="7305"
+
+# Non-blocking atomic lock to prevent concurrent fw3/procd races
+mkdir "$LOCK" 2>/dev/null || exit 0
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT INT TERM
+
+log() {
+    echo "$(date '+%F %T') [$MODE] $*" >> "$LOG"
+}
+
+sum() {
+    sha256sum "$1" 2>/dev/null | cut -d' ' -f1
+}
+
+# ---- 1. ztessh binary, keys, hostkey, password ----
+[ -d "$Z" ] || mkdir -p "$Z"
+
+if [ ! -x "$Z/ztessh" ] || [ "$(sum "$Z/ztessh")" != "$SSH_EXPECT" ]; then
+    if [ -f "$SSH_MASTER" ] && [ "$(sum "$SSH_MASTER")" = "$SSH_EXPECT" ]; then
+        cp "$SSH_MASTER" "$Z/ztessh.tmp" && chmod 755 "$Z/ztessh.tmp" && mv -f "$Z/ztessh.tmp" "$Z/ztessh"
+        log "repaired $Z/ztessh from $SSH_MASTER"
+    else
+        log "ERROR: $SSH_MASTER missing or hash mismatch"
+    fi
+fi
+
+for src in /etc_rw/authorized_keys /cache/authorized_keys; do
+    if [ -f "$src" ]; then
+        if [ ! -f "$Z/authorized_keys" ] || ! cmp -s "$src" "$Z/authorized_keys"; then
+            cp "$src" "$Z/authorized_keys" && chmod 600 "$Z/authorized_keys"
+            log "synced authorized_keys from $src"
+        fi
+        break
+    fi
+done
+
+if [ ! -s "$Z/hostkey" ] && [ -s "$HOSTKEY_BAK" ]; then
+    cp "$HOSTKEY_BAK" "$Z/hostkey" && chmod 600 "$Z/hostkey"
+    log "restored hostkey from $HOSTKEY_BAK"
+fi
+
+if [ ! -s "$Z/pass" ]; then
+    printf '%s' 'CHANGE_ME_SSH_PASSWORD' > "$Z/pass" && chmod 600 "$Z/pass"
+    log "restored $Z/pass"
+fi
+
+# ---- 2. ttyd binary (optional; restored from /cache into /overlay if cleared by FOTA) ----
+if [ ! -x "$TTYD_BIN" ] || [ "$(sum "$TTYD_BIN")" != "$TTYD_EXPECT" ]; then
+    if [ -f "$TTYD_MASTER" ] && [ "$(sum "$TTYD_MASTER")" = "$TTYD_EXPECT" ]; then
+        mkdir -p /usr/local/bin
+        cp "$TTYD_MASTER" "${TTYD_BIN}.tmp" && chmod 755 "${TTYD_BIN}.tmp" && mv -f "${TTYD_BIN}.tmp" "$TTYD_BIN"
+        log "repaired $TTYD_BIN from $TTYD_MASTER"
+    else
+        log "WARN: $TTYD_MASTER missing or hash mismatch"
+    fi
+fi
+
+[ "$MODE" = "--repair-only" ] && exit 0
+
+# ---- 3. Ensure /etc/init.d/ztessh & S99ztessh exist (post-FOTA resurrection) ----
+if [ ! -x /etc/init.d/ztessh ]; then
+    cat << 'EOF_SSH' > /etc/init.d/ztessh
+#!/bin/sh /etc/rc.common
+# ztessh -- procd-managed SSH/SFTP server.
+START=99
+STOP=05
+USE_PROCD=1
+
+start_service() {
+    [ -x /etc_rw/zt_boot.sh ] && /etc_rw/zt_boot.sh --repair-only >/dev/null 2>&1
+    procd_open_instance
+    procd_set_param command /etc_rw/ztessh/ztessh --addr 0.0.0.0:22
+    procd_set_param respawn 3600 5 5
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_close_instance
+}
+EOF_SSH
+    chmod 755 /etc/init.d/ztessh
+    log "recreated /etc/init.d/ztessh"
+fi
+
+if [ ! -e /etc/rc.d/S99ztessh ]; then
+    /etc/init.d/ztessh enable >/dev/null 2>&1
+    log "enabled ztessh rc.d symlink"
+fi
+
+# ---- 4. Ensure /etc/init.d/ttyd & S98ttyd exist (LAN-only, Basic Auth) ----
+if [ ! -x /etc/init.d/ttyd ]; then
+    cat << EOF_TTYD > /etc/init.d/ttyd
+#!/bin/sh /etc/rc.common
+# ttyd -- LAN-only web terminal (proxied by g5ts-panel at /terminal/)
+START=98
+STOP=06
+USE_PROCD=1
+
+start_service() {
+    [ -x /etc_rw/zt_boot.sh ] && /etc_rw/zt_boot.sh --repair-only >/dev/null 2>&1
+    procd_open_instance
+    procd_set_param command /usr/local/bin/ttyd \
+        -i ${LAN_IP} \
+        -p ${TTYD_PORT} \
+        -c admin:CHANGE_ME_TTYD_PASSWORD \
+        -W \
+        -T xterm \
+        -t fontSize=15 \
+        -t disableLeaveAlert=true \
+        /bin/ash
+    procd_set_param respawn 3600 5 5
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_close_instance
+}
+EOF_TTYD
+    chmod 755 /etc/init.d/ttyd
+    log "recreated /etc/init.d/ttyd"
+fi
+
+if [ ! -e /etc/rc.d/S98ttyd ]; then
+    /etc/init.d/ttyd enable >/dev/null 2>&1
+    log "enabled ttyd rc.d symlink"
+fi
+
+# ---- 5. Ensure /etc/init.d/g5ts-panel & S97g5ts-panel exist (LAN-only) ----
+if [ -x "$PANEL_BIN" ] && [ ! -x /etc/init.d/g5ts-panel ]; then
+    cat << EOF_PANEL > /etc/init.d/g5ts-panel
+#!/bin/sh /etc/rc.common
+# g5ts-panel -- Argon management panel (LAN-only, local ubus)
+START=97
+STOP=07
+USE_PROCD=1
+
+start_service() {
+    [ -x /cache/g5ts_panel ] || return 0
+    procd_open_instance
+    procd_set_param command /cache/g5ts_panel \
+        -addr ${LAN_IP}:${PANEL_PORT} \
+        -mode local \
+        -allow-write \
+        -poll 5 \
+        -mem-limit 12
+    procd_set_param respawn 3600 5 5
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_close_instance
+}
+EOF_PANEL
+    chmod 755 /etc/init.d/g5ts-panel
+    log "recreated /etc/init.d/g5ts-panel"
+fi
+
+if [ -x /etc/init.d/g5ts-panel ] && [ ! -e /etc/rc.d/S97g5ts-panel ]; then
+    /etc/init.d/g5ts-panel enable >/dev/null 2>&1
+    log "enabled g5ts-panel rc.d symlink"
+fi
+
+# ---- 6. Ask procd to start services if not currently running ----
+if [ -x "$Z/ztessh" ] && ! pidof ztessh >/dev/null 2>&1; then
+    /etc/init.d/ztessh start >/dev/null 2>&1
+    log "started ztessh via procd"
+fi
+
+if [ -x "$TTYD_BIN" ] && ! pidof ttyd >/dev/null 2>&1; then
+    if ip -4 addr show br-lan 2>/dev/null | grep -q "${LAN_IP}"; then
+        /etc/init.d/ttyd start >/dev/null 2>&1
+        log "started ttyd via procd"
+    fi
+fi
+
+if [ -x "$PANEL_BIN" ] && [ -x /etc/init.d/g5ts-panel ] && ! pidof g5ts_panel >/dev/null 2>&1; then
+    if ip -4 addr show br-lan 2>/dev/null | grep -q "${LAN_IP}"; then
+        /etc/init.d/g5ts-panel start >/dev/null 2>&1
+        log "started g5ts-panel via procd"
+    fi
+fi
+
+if [ ! -f "$OK_MARK" ]; then
+    touch "$OK_MARK"
+    log "guard check ok (first run since boot)"
+fi
+
+exit 0

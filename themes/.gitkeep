@@ -1,0 +1,2 @@
+# Drop optional compressed .webp character backgrounds here (e.g. yu.webp, junwei.webp, minghe.webp, si.webp).
+# Files in this directory are ignored by git and loaded lazily at runtime via /themes/<file>.

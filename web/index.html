@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-cn" data-argon-mode="dark" data-char-theme="yu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/argon/favicon.ico">
+  <script>
+    try {
+      var m = localStorage.getItem("argon-mode") || "dark";
+      if (m === "light" || m === "dark" || m === "normal") {
+        document.documentElement.setAttribute("data-argon-mode", m);
+      }
+      var ct = localStorage.getItem("argon-char-theme") || "yu";
+      var acc = localStorage.getItem("argon-apply-accent");
+      if (acc === "0") {
+        document.documentElement.setAttribute("data-char-theme", "minimal");
+      } else if (/^(yu|junwei|minghe|si|shuo|wang|ling|shu|nian|xi|minimal)$/.test(ct)) {
+        document.documentElement.setAttribute("data-char-theme", ct);
+      }
+    } catch (_) {}
+  </script>
+  <title>ZTE G5TS - LuCI</title>
+  <link rel="stylesheet" href="/argon/css/base.css">
+  <link rel="stylesheet" href="/argon/css/admin.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="lang_zh-cn logged-in" data-page="g5ts-panel">
+  <div class="main">
+    <!-- Official Argon Sidebar (#mainmenu) -->
+    <div class="main-left" role="navigation" id="mainmenu" aria-label="导航">
+      <div class="sidenav-header">
+        <a class="brand" href="#overview" id="brand-home">ZTE-G5TS</a>
+        <button type="button" class="sidebar-close" id="sidebar-close" aria-label="关闭"></button>
+      </div>
+
+      <ul class="nav">
+        <li class="slide active">
+          <button type="button" class="menu active" aria-expanded="true" data-group="status">
+            <span class="menu-icon" aria-hidden="true" style="--menu-icon: url('/argon/icon/status.svg')"></span>
+            状态
+          </button>
+          <ul class="slide-menu active" style="display:block">
+            <li class="active"><a href="#overview" data-view="overview">概览</a></li>
+            <li><a href="#devices" data-view="devices">已连接设备 <span class="menu-badge" id="nav-device-count">0</span></a></li>
+          </ul>
+        </li>
+
+        <li class="slide">
+          <button type="button" class="menu" aria-expanded="false" data-group="cellular">
+            <span class="menu-icon" aria-hidden="true" style="--menu-icon: url('/argon/icon/cellular.svg')"></span>
+            蜂窝
+          </button>
+          <ul class="slide-menu" style="display:none">
+            <li><a href="#cellular" data-view="cellular">信号与状态</a></li>
+            <li><a href="#bandlock" data-view="bandlock">锁频与锁小区</a></li>
+            <li><a href="#traffic" data-view="traffic">流量统计</a></li>
+            <li><a href="#sms" data-view="sms">短信 <span class="menu-badge is-alert" id="nav-sms-unread" hidden>0</span></a></li>
+          </ul>
+        </li>
+
+        <li class="slide">
+          <button type="button" class="menu" aria-expanded="false" data-group="network">
+            <span class="menu-icon" aria-hidden="true" style="--menu-icon: url('/argon/icon/network.svg')"></span>
+            网络
+          </button>
+          <ul class="slide-menu" style="display:none">
+            <li><a href="#network" data-view="network">接口与 DHCP</a></li>
+            <li><a href="#firewall" data-view="firewall">防火墙</a></li>
+          </ul>
+        </li>
+
+        <li class="slide">
+          <button type="button" class="menu" aria-expanded="false" data-group="system">
+            <span class="menu-icon" aria-hidden="true" style="--menu-icon: url('/argon/icon/system.svg')"></span>
+            系统
+          </button>
+          <ul class="slide-menu" style="display:none">
+            <li><a href="#system" data-view="system">系统信息</a></li>
+            <li><a href="#terminal" data-view="terminal">终端</a></li>
+            <li><a href="#settings" data-view="settings">管理与重启</a></li>
+          </ul>
+        </li>
+
+        <li class="slide">
+          <a class="menu logout-link" href="#logout" id="btn-logout">
+            <span class="menu-icon" aria-hidden="true" style="--menu-icon: url('/argon/icon/logout.svg')"></span>
+            退出登录
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Official Argon Right Pane -->
+    <div class="main-right">
+      <header class="bg-primary">
+        <div class="fill">
+          <div class="container">
+            <div class="flex1">
+              <button type="button" class="showSide" id="show-side" aria-label="切换导航" aria-controls="mainmenu" aria-expanded="false"></button>
+              <a class="brand" href="#overview" id="mobile-brand">ZTE-G5TS</a>
+            </div>
+            <div class="header-actions">
+              <div class="status" id="indicators">
+                <span data-style="active" id="ind-signal">5G SA</span>
+                <span data-style="inactive" id="ind-mode" hidden>只读模式</span>
+                <span data-style="active" id="ind-refresh" role="button" tabindex="0" title="立即刷新">自动刷新: 开启</span>
+              </div>
+              <div id="argon-appearance" data-mode="dark">
+                <button type="button" class="argon-appearance-trigger" id="argon-theme-btn" aria-label="切换浅色/深色/自动主题" title="切换浅色 / 深色 / 自动"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="darkMask" id="dark-mask"></div>
+
+      <main id="maincontent" tabindex="-1">
+        <div class="container">
+          <div id="poll-error-banner" class="alert-message error" role="alert" hidden></div>
+
+          <div id="view">
+            <!-- 1. 状态 -> 概览 (1:1 LuCI Status Overview) -->
+            <div class="panel-view is-active" id="view-overview">
+              <h2>状态</h2>
+
+              <div class="cbi-section">
+                <h3>系统</h3>
+                <div class="table" id="overview-system-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <h3>运行状态</h3>
+                <div class="table" id="overview-memory-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <h3>网络与 5G 摘要</h3>
+                <div class="network-status-table" id="overview-network-boxes"></div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>实时趋势</h3>
+                  <div class="btn-group" role="group" aria-label="图表切换">
+                    <button type="button" class="cbi-button cbi-button-apply" data-chart="speed">速率</button>
+                    <button type="button" class="cbi-button" data-chart="signal">信号</button>
+                    <button type="button" class="cbi-button" data-chart="temp">温度</button>
+                  </div>
+                </div>
+                <div class="chart-wrap">
+                  <svg id="live-chart" viewBox="0 0 680 180" preserveAspectRatio="none" role="img" aria-label="实时趋势图"></svg>
+                  <div class="chart-footer" id="chart-legend"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. 状态 -> 已连接设备 -->
+            <div class="panel-view" id="view-devices">
+              <h2>已连接设备</h2>
+
+              <div class="cbi-section">
+                <h3>交换机端口</h3>
+                <div class="port-strip" id="switch-ports"></div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>已分配的 DHCP 租约</h3>
+                  <div class="toolbar-right">
+                    <span class="section-note" id="devices-summary"></span>
+                    <input type="search" id="device-search" class="inline-search" placeholder="搜索主机名、IP 或 MAC" aria-label="搜索设备">
+                  </div>
+                </div>
+                <div class="table-scroll">
+                  <table class="table cbi-section-table">
+                    <thead>
+                      <tr class="tr table-titles">
+                        <th class="th">主机名</th>
+                        <th class="th">IPv4 地址</th>
+                        <th class="th">IPv6 地址</th>
+                        <th class="th">MAC 地址</th>
+                        <th class="th">类型</th>
+                        <th class="th">在线时长</th>
+                        <th class="th">租约剩余</th>
+                      </tr>
+                    </thead>
+                    <tbody id="devices-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. 蜂窝 -> 信号与状态 -->
+            <div class="panel-view" id="view-cellular">
+              <h2>信号与状态</h2>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>5G 射频与载波信号</h3>
+                  <span class="section-note" id="nrca-summary"></span>
+                </div>
+                <div class="table-scroll">
+                  <table class="table cbi-section-table" id="nrca-table">
+                    <thead>
+                      <tr class="tr table-titles">
+                        <th class="th">载波</th>
+                        <th class="th">频段</th>
+                        <th class="th">PCI</th>
+                        <th class="th">ARFCN</th>
+                        <th class="th">带宽</th>
+                        <th class="th">上行</th>
+                        <th class="th">RSRP</th>
+                        <th class="th">RSRQ</th>
+                        <th class="th">SINR</th>
+                        <th class="th">RSSI</th>
+                      </tr>
+                    </thead>
+                    <tbody id="nrca-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>SIM 卡信息</h3>
+                  <button type="button" class="cbi-button" id="btn-toggle-mask-sim">显示完整标识</button>
+                </div>
+                <div class="table" id="cellular-sim-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <h3>蜂窝设置</h3>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="sel-net-select">网络制式</label>
+                    <div class="cbi-value-field field-inline">
+                      <select id="sel-net-select">
+                        <option value="Only_5G">仅 5G SA</option>
+                        <option value="5G_NSA">仅 5G NSA</option>
+                        <option value="WL_AND_5G">5G / 4G / 3G 自动</option>
+                        <option value="Only_LTE">仅 4G LTE</option>
+                        <option value="Only_4G_AND_3G">仅 4G / 3G</option>
+                      </select>
+                      <button type="button" class="cbi-button cbi-button-apply" id="btn-apply-netselect">应用</button>
+                    </div>
+                  </div>
+
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="sel-antenna">天线模式</label>
+                    <div class="cbi-value-field field-inline">
+                      <select id="sel-antenna">
+                        <option value="internal">内置天线</option>
+                        <option value="external">外置天线</option>
+                      </select>
+                      <button type="button" class="cbi-button cbi-button-apply" id="btn-apply-antenna">应用</button>
+                    </div>
+                  </div>
+
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="sel-sim-slot">SIM 卡槽</label>
+                    <div class="cbi-value-field field-inline">
+                      <select id="sel-sim-slot">
+                        <option value="1">卡槽 1（插拔卡）</option>
+                        <option value="2">卡槽 2（内置卡）</option>
+                      </select>
+                      <button type="button" class="cbi-button cbi-button-apply" id="btn-apply-sim">切换</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>5G 邻区列表</h3>
+                  <div class="toolbar-right">
+                    <span class="section-note" id="nbr-count"></span>
+                    <button type="button" class="cbi-button" id="btn-nbr-refresh" title="不断网，立即读取在线测量与历史累计小区">刷新邻区</button>
+                    <button type="button" class="cbi-button cbi-button-reset" id="btn-nbr-deep-scan" title="调用原厂全频扫频，会短暂断网约 30-90 秒">深度扫描（会断网）</button>
+                  </div>
+                </div>
+                <div class="table-scroll">
+                  <table class="table cbi-section-table">
+                    <thead>
+                      <tr class="tr table-titles">
+                        <th class="th">频段</th>
+                        <th class="th">PCI</th>
+                        <th class="th">ARFCN</th>
+                        <th class="th">信号强度 (RSRP)</th>
+                        <th class="th">信号质量 (RSRQ / SINR)</th>
+                        <th class="th">状态 / 来源</th>
+                        <th class="th">最近发现</th>
+                        <th class="th right">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="nbr-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. 蜂窝网络 -> 锁频与锁小区 -->
+            <div class="panel-view" id="view-bandlock">
+              <h2>锁频与锁小区</h2>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>5G SA 频段锁定</h3>
+                  <button type="button" class="cbi-button cbi-button-reset" id="btn-reset-rf">恢复默认</button>
+                </div>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">当前生效频段</span>
+                    <div class="cbi-value-field"><span class="code" id="cur-sa-bands">--</span></div>
+                  </div>
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">选择频段</span>
+                    <div class="cbi-value-field">
+                      <div class="band-chips" id="sa-band-chips">
+                        <label class="band-chip"><input type="checkbox" value="1"><span>n1</span></label>
+                        <label class="band-chip"><input type="checkbox" value="3"><span>n3</span></label>
+                        <label class="band-chip"><input type="checkbox" value="5"><span>n5</span></label>
+                        <label class="band-chip"><input type="checkbox" value="8"><span>n8</span></label>
+                        <label class="band-chip"><input type="checkbox" value="28"><span>n28</span></label>
+                        <label class="band-chip"><input type="checkbox" value="41"><span>n41</span></label>
+                        <label class="band-chip"><input type="checkbox" value="77"><span>n77</span></label>
+                        <label class="band-chip"><input type="checkbox" value="78"><span>n78</span></label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="cbi-page-actions">
+                  <button type="button" class="cbi-button cbi-button-apply" id="btn-apply-bands">保存并应用</button>
+                </div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>5G 锁小区</h3>
+                  <span class="section-note" id="cur-cell-lock">未锁定</span>
+                </div>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-lock-band">频段 (Band)</label>
+                    <div class="cbi-value-field"><input type="text" id="inp-lock-band" placeholder="例如 78" class="code"></div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-lock-pci">物理小区 (PCI)</label>
+                    <div class="cbi-value-field"><input type="text" id="inp-lock-pci" placeholder="例如 481" class="code"></div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-lock-arfcn">频点 (ARFCN)</label>
+                    <div class="cbi-value-field"><input type="text" id="inp-lock-arfcn" placeholder="例如 627264" class="code"></div>
+                  </div>
+                </div>
+                <div class="cbi-page-actions">
+                  <button type="button" class="cbi-button cbi-button-apply" id="btn-apply-celllock">锁定小区</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. 蜂窝网络 -> 流量统计 -->
+            <div class="panel-view" id="view-traffic" hidden>
+              <h2>流量统计</h2>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>本月流量使用情况</h3>
+                  <span class="svc-status" id="traffic-status-pill">
+                    <span class="svc-dot" id="traffic-status-dot"></span>
+                    <span id="traffic-status-text">加载中...</span>
+                  </span>
+                </div>
+
+                <div class="traffic-hero">
+                  <div class="traffic-hero-top">
+                    <div class="traffic-hero-metric">
+                      <span class="traffic-hero-label" id="traffic-hero-label">当前估算剩余流量</span>
+                      <div class="traffic-hero-value num" id="traffic-hero-value">--</div>
+                      <div class="traffic-hero-sub num" id="traffic-hero-sub">账期读取中...</div>
+                    </div>
+                    <div class="traffic-hero-actions">
+                      <button type="button" class="cbi-button" id="btn-traffic-scan">从收件箱识别</button>
+                      <button type="button" class="cbi-button cbi-button-apply" id="btn-traffic-sms-calib">发送短信校准</button>
+                    </div>
+                  </div>
+                  <div class="traffic-bar-wrap">
+                    <div class="cbi-progressbar" id="traffic-progress" title="0%">
+                      <div id="traffic-progress-fill" style="width:0%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="network-status-table" id="traffic-summary-boxes"></div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>校准设置与运营商指令</h3>
+                  <button type="button" class="cbi-button" id="btn-traffic-clear">清除基准</button>
+                </div>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">当前识别运营商</span>
+                    <div class="cbi-value-field"><span id="traffic-carrier-info">--</span></div>
+                  </div>
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">运营商快速策略</span>
+                    <div class="cbi-value-field">
+                      <div class="btn-group preset-bar" id="tf-carrier-presets"></div>
+                      <div class="cbi-value-description" id="tf-preset-note"></div>
+                    </div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-tf-number">运营商查询号码</label>
+                    <div class="cbi-value-field field-inline">
+                      <input type="text" id="inp-tf-number" placeholder="如 10001 / 10010 / 10086 / 10099" class="code">
+                      <span class="section-note">点击上方运营商自动填充，也支持手动修改</span>
+                    </div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-tf-cmd">查流量短信指令</label>
+                    <div class="cbi-value-field field-inline">
+                      <input type="text" id="inp-tf-cmd" placeholder="如 108 / CXLL" class="code">
+                      <div class="btn-group" id="tf-cmd-chips"></div>
+                    </div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-tf-plan">月套餐总量 (GB)</label>
+                    <div class="cbi-value-field field-inline">
+                      <input type="number" step="0.01" min="0" id="inp-tf-plan" placeholder="留空自动跟随短信总量" class="code">
+                      <span class="section-note">仅统计通用流量，留空则自动采纳运营商短信总量</span>
+                    </div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-tf-billday">每月账单日</label>
+                    <div class="cbi-value-field field-inline">
+                      <input type="number" min="1" max="28" id="inp-tf-billday" value="1" class="code">
+                      <span class="section-note">1 至 28 日，跨入新账期后自动提醒重新校准</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="cbi-page-actions">
+                  <button type="button" class="cbi-button" id="btn-tf-save">保存设置</button>
+                  <button type="button" class="cbi-button cbi-button-apply" id="btn-tf-send">发送短信并校准</button>
+                </div>
+
+                <details class="log-details">
+                  <summary>手动输入官方余量进行对齐校准</summary>
+                  <div class="traffic-subform">
+                    <div class="traffic-subform-row">
+                      <div class="modal-field">
+                        <label for="inp-tf-man-total">套餐总量 (GB，选填)</label>
+                        <input type="number" step="0.01" min="0" id="inp-tf-man-total" placeholder="例如 250" class="code">
+                      </div>
+                      <div class="modal-field">
+                        <label for="inp-tf-man-remain">当前官方剩余 (GB)</label>
+                        <input type="number" step="0.01" min="0" id="inp-tf-man-remain" placeholder="例如 49.94" class="code">
+                      </div>
+                      <div class="modal-field">
+                        <label for="inp-tf-man-used">当前官方已用 (GB，选填)</label>
+                        <input type="number" step="0.01" min="0" id="inp-tf-man-used" placeholder="留空自动反推" class="code">
+                      </div>
+                    </div>
+                    <div class="traffic-subform-foot">
+                      <span class="section-note">提交时自动绑定此刻路由器底层累计字节为新锚点，新增流量从 0 重新计算，不重复累加。</span>
+                      <button type="button" class="cbi-button cbi-button-apply" id="btn-tf-manual">立即手动对齐</button>
+                    </div>
+                  </div>
+                </details>
+
+                <details class="log-details">
+                  <summary>粘贴运营商短信测试解析引擎</summary>
+                  <div class="traffic-subform">
+                    <div class="modal-field">
+                      <label for="inp-tf-test-sms">粘贴任意运营商流量短信原文</label>
+                      <textarea id="inp-tf-test-sms" rows="3" placeholder="例如：【流量提醒】截至13日14时16分您本月可用国内上网流量250GB，已使用200.05GB，剩余49.94GB..."></textarea>
+                    </div>
+                    <div class="traffic-subform-foot">
+                      <span class="section-note" id="tf-test-result">点击右侧按钮验证提取结果（不会发送短信或改动设备）</span>
+                      <div class="btn-group">
+                        <button type="button" class="cbi-button" id="btn-tf-parse-test">测试解析</button>
+                        <button type="button" class="cbi-button cbi-button-apply" id="btn-tf-apply-test" disabled>以此文本对齐校准</button>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>收件箱识别到的官方流量短信</h3>
+                  <div class="toolbar-right">
+                    <span class="section-note" id="tf-sms-count">点击右侧刷新识别</span>
+                    <button type="button" class="cbi-button" id="btn-tf-rescan">刷新识别</button>
+                  </div>
+                </div>
+                <div class="table-scroll">
+                  <table class="table cbi-section-table">
+                    <thead>
+                      <tr class="tr table-titles">
+                        <th class="th">号码</th>
+                        <th class="th">类型</th>
+                        <th class="th">运营商截止时间</th>
+                        <th class="th">总量</th>
+                        <th class="th">已用</th>
+                        <th class="th">剩余</th>
+                        <th class="th">收到时间</th>
+                        <th class="th right">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tf-sms-tbody">
+                      <tr class="tr"><td class="td empty-state" colspan="8">正在扫描收件箱...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. 蜂窝 -> 短信 -->
+            <div class="panel-view" id="view-sms">
+              <h2>短信</h2>
+
+              <ul class="tabs" id="sms-tabs" role="tablist">
+                <li class="active"><a href="#sms" data-sms-filter="all">全部会话 <span id="sms-cnt-all"></span></a></li>
+                <li><a href="#sms" data-sms-filter="unread">未读 <span id="sms-cnt-unread"></span></a></li>
+                <li><a href="#sms" data-sms-filter="otp">验证码</a></li>
+              </ul>
+
+              <div class="cbi-section sms-shell">
+                <div class="sms-toolbar">
+                  <div class="sms-toolbar-left">
+                    <input type="search" id="sms-search" class="inline-search" placeholder="搜索号码或内容" aria-label="搜索短信">
+                    <span class="section-note" id="sms-cap-desc"></span>
+                  </div>
+                  <div class="sms-toolbar-right">
+                    <button type="button" class="cbi-button" id="btn-sms-mark-all">全部已读</button>
+                    <button type="button" class="cbi-button" id="btn-sms-batch-threads">批量管理</button>
+                    <button type="button" class="cbi-button" id="btn-refresh-sms">刷新</button>
+                    <button type="button" class="cbi-button cbi-button-apply" id="btn-open-compose">新建短信</button>
+                  </div>
+                </div>
+
+                <div class="sms-workspace" id="sms-workspace">
+                  <div class="sms-threads-pane">
+                    <div class="sms-thread-list" id="sms-thread-list">
+                      <div class="empty-state">加载中...</div>
+                    </div>
+                    <div class="sms-batch-bar" id="sms-thread-batch-bar" hidden>
+                      <div class="sms-batch-left">
+                        <button type="button" class="cbi-button" id="btn-th-select-all">全选</button>
+                        <span class="section-note" id="sms-th-selected-info">已选 0 个会话</span>
+                      </div>
+                      <div class="sms-batch-right">
+                        <button type="button" class="cbi-button" id="btn-th-mark-read" disabled>标为已读</button>
+                        <button type="button" class="cbi-button cbi-button-reset" id="btn-th-delete" disabled>删除所选</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sms-chat-pane" id="sms-chat-pane">
+                    <div class="sms-chat-head" id="sms-chat-head" hidden>
+                      <div class="sms-chat-head-left">
+                        <button type="button" class="cbi-button sms-mobile-back" id="btn-sms-back">返回</button>
+                        <div class="sms-chat-title-wrap">
+                          <div class="sms-chat-title code" id="sms-chat-title">--</div>
+                          <div class="sms-chat-sub num" id="sms-chat-sub"></div>
+                        </div>
+                      </div>
+                      <div class="sms-chat-head-right">
+                        <button type="button" class="cbi-button" id="btn-sms-batch-msgs">多选消息</button>
+                        <button type="button" class="cbi-button cbi-button-reset" id="btn-sms-del-thread">删除会话</button>
+                      </div>
+                    </div>
+
+                    <div class="sms-chat-body" id="sms-chat-body">
+                      <div class="empty-state">请从左侧选择一个号码查看对话</div>
+                    </div>
+
+                    <div class="sms-batch-bar" id="sms-msg-batch-bar" hidden>
+                      <div class="sms-batch-left">
+                        <button type="button" class="cbi-button" id="btn-msg-select-all">全选</button>
+                        <button type="button" class="cbi-button" id="btn-msg-select-dup" title="保留每组重复消息中最新的一条，自动勾选其余重复项">勾选重复</button>
+                        <span class="section-note" id="sms-msg-selected-info">已选 0 条</span>
+                      </div>
+                      <div class="sms-batch-right">
+                        <button type="button" class="cbi-button cbi-button-reset" id="btn-msg-delete" disabled>删除所选</button>
+                      </div>
+                    </div>
+
+                    <div class="sms-composer" id="sms-composer" hidden>
+                      <textarea id="inp-sms-quick" rows="2" placeholder="输入回复内容（Ctrl + Enter 发送）"></textarea>
+                      <div class="sms-composer-foot">
+                        <span class="section-note num" id="sms-quick-count">0 字</span>
+                        <button type="button" class="cbi-button cbi-button-apply" id="btn-sms-quick-send">发送</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. 网络 -> 接口与 DHCP -->
+            <div class="panel-view" id="view-network">
+              <h2>接口与 DHCP</h2>
+
+              <div class="cbi-section">
+                <h3>WAN 接口</h3>
+                <div class="table" id="net-wan-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>LAN / DHCP</h3>
+                  <a href="http://192.168.0.1/" target="_blank" rel="noreferrer" class="cbi-button">打开原厂 WebUI</a>
+                </div>
+                <div class="table" id="router-dhcp-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <h3>WAN DNS</h3>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="sel-dns-mode">DNS 模式</label>
+                    <div class="cbi-value-field">
+                      <select id="sel-dns-mode">
+                        <option value="auto">自动获取</option>
+                        <option value="manual">手动指定</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-dns1">首选 DNS</label>
+                    <div class="cbi-value-field"><input type="text" id="inp-dns1" placeholder="223.5.5.5" class="code"></div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-dns2">备用 DNS</label>
+                    <div class="cbi-value-field"><input type="text" id="inp-dns2" placeholder="119.29.29.29" class="code"></div>
+                  </div>
+                </div>
+                <div class="cbi-page-actions">
+                  <button type="button" class="cbi-button cbi-button-apply" id="btn-apply-dns">保存并应用</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7. 网络 -> 防火墙 -->
+            <div class="panel-view" id="view-firewall">
+              <h2>防火墙</h2>
+
+              <div class="cbi-section">
+                <h3>常规状态</h3>
+                <div class="table" id="security-status-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <h3>UPnP 与 DMZ</h3>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">UPnP</span>
+                    <div class="cbi-value-field field-inline">
+                      <button type="button" class="cbi-button cbi-button-apply" id="btn-upnp-on">开启</button>
+                      <button type="button" class="cbi-button" id="btn-upnp-off">关闭</button>
+                    </div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-dmz-ip">DMZ 主机 IP</label>
+                    <div class="cbi-value-field field-inline">
+                      <input type="text" id="inp-dmz-ip" placeholder="192.168.0.100" class="code">
+                      <button type="button" class="cbi-button cbi-button-apply" id="btn-dmz-enable">启用</button>
+                      <button type="button" class="cbi-button" id="btn-dmz-disable">关闭</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8. 系统 -> 系统信息 -->
+            <div class="panel-view" id="view-system">
+              <h2>系统信息</h2>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>硬件与标识</h3>
+                  <button type="button" class="cbi-button" id="btn-toggle-mask">显示完整标识</button>
+                </div>
+                <div class="table" id="sys-hw-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>挂载点与存储</h3>
+                  <span class="section-note" id="sys-badblocks-badge">NAND 坏块 0</span>
+                </div>
+                <div class="table" id="sys-disk-table"></div>
+              </div>
+
+              <div class="cbi-section">
+                <div class="section-bar">
+                  <h3>服务状态</h3>
+                  <span class="section-note" id="sys-guard-badge"></span>
+                </div>
+                <div class="table" id="sys-guard-table"></div>
+                <details class="log-details">
+                  <summary>查看自启与校验日志</summary>
+                  <pre id="sys-boot-log" class="code">暂无记录</pre>
+                </details>
+              </div>
+            </div>
+
+            <!-- 9. 系统 -> 终端 (ttyd) -->
+            <div class="panel-view" id="view-terminal" hidden>
+              <h2>终端</h2>
+
+              <div class="cbi-section terminal-section">
+                <div class="section-bar">
+                  <h3>Web 终端 (ttyd)</h3>
+                  <div class="toolbar-right">
+                    <button type="button" class="cbi-button" id="btn-term-reload">重新连接</button>
+                    <a href="/terminal/" target="_blank" rel="noreferrer" class="cbi-button cbi-button-apply">新窗口打开</a>
+                  </div>
+                </div>
+                <div class="terminal-wrap">
+                  <iframe id="terminal-frame" class="terminal-iframe" title="路由器 Web 终端"></iframe>
+                </div>
+              </div>
+            </div>
+
+            <!-- 10. 系统 -> 管理与重启 -->
+            <div class="panel-view" id="view-settings">
+              <h2>管理与重启</h2>
+
+              <div class="cbi-section">
+                <h3>Argon 主题设置</h3>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">外观模式</span>
+                    <div class="cbi-value-field field-inline" id="theme-tri-toggle">
+                      <button type="button" class="cbi-button" data-theme-pref="light">浅色</button>
+                      <button type="button" class="cbi-button" data-theme-pref="dark">深色</button>
+                      <button type="button" class="cbi-button" data-theme-pref="normal">跟随系统</button>
+                    </div>
+                  </div>
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">角色主题</span>
+                    <div class="cbi-value-field">
+                      <div class="char-theme-grid" id="char-theme-grid"></div>
+                      <details class="char-reserved-details" id="char-reserved-wrap" hidden>
+                        <summary id="char-reserved-summary">预留角色槽位（放图后自动加入主栏）</summary>
+                        <div class="char-theme-grid" id="char-reserved-grid"></div>
+                      </details>
+                      <div class="cbi-value-description" id="char-theme-desc">加载中...</div>
+                    </div>
+                  </div>
+                  <div class="cbi-value" id="char-accent-row" hidden>
+                    <span class="cbi-value-title">应用角色主题色</span>
+                    <div class="cbi-value-field field-inline" id="char-accent-toggle">
+                      <button type="button" class="cbi-button" data-apply-accent="1">开启（联动强调色）</button>
+                      <button type="button" class="cbi-button" data-apply-accent="0">关闭（保留 Argon 默认蓝）</button>
+                    </div>
+                  </div>
+                  <div class="cbi-value" id="char-fit-row" hidden>
+                    <span class="cbi-value-title">登录页立绘适配</span>
+                    <div class="cbi-value-field field-inline" id="char-fit-toggle">
+                      <button type="button" class="cbi-button" data-fit-mode="contain">白底居中立绘 (contain)</button>
+                      <button type="button" class="cbi-button" data-fit-mode="cover">全幅铺满背景 (cover)</button>
+                    </div>
+                  </div>
+                  <div class="cbi-value" id="settings-readonly-row" hidden>
+                    <span class="cbi-value-title">写入保护</span>
+                    <div class="cbi-value-field">
+                      <div class="cbi-value-description">当前运行在只读模式，所有修改项仅预览对应的 ubus 命令，不会修改路由器。</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cbi-section">
+                <h3>面板登录密码</h3>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-auth-user">登录用户名</label>
+                    <div class="cbi-value-field"><input type="text" id="inp-auth-user" autocomplete="username" class="code" value="root"></div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-auth-cur">当前密码</label>
+                    <div class="cbi-value-field"><input type="password" id="inp-auth-cur" autocomplete="current-password" placeholder="输入当前登录密码"></div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-auth-new">新密码</label>
+                    <div class="cbi-value-field"><input type="password" id="inp-auth-new" autocomplete="new-password" placeholder="4 至 64 位字符"></div>
+                  </div>
+                  <div class="cbi-value">
+                    <label class="cbi-value-title" for="inp-auth-confirm">确认新密码</label>
+                    <div class="cbi-value-field">
+                      <input type="password" id="inp-auth-confirm" autocomplete="new-password" placeholder="再次输入新密码">
+                      <div class="cbi-value-description">密码以加盐多轮哈希持久化保存，仅影响本面板网页登录，不改动路由器 SSH 或原厂 WebUI 密码。</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="cbi-page-actions">
+                  <button type="button" class="cbi-button cbi-button-apply" id="btn-auth-save">保存新密码</button>
+                </div>
+              </div>
+
+              <div class="cbi-section">
+                <h3>重启</h3>
+                <div class="cbi-section-node">
+                  <div class="cbi-value">
+                    <span class="cbi-value-title">执行重启</span>
+                    <div class="cbi-value-field">
+                      <button type="button" class="cbi-button cbi-button-reset" id="btn-settings-reboot">执行重启</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="mobile-hide">
+          <div class="footer-content" style="display:flex;flex-wrap:wrap;gap:0.5em;justify-content:end;">
+            <span>ZTE G5TS 5G CPE</span>
+            <span class="footer-separator">|</span>
+            <a href="https://github.com/jerrykuku/luci-theme-argon" target="_blank" rel="noreferrer">ArgonTheme v3.2.3</a>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Compose SMS Dialog -->
+  <dialog id="compose-dialog" class="argon-modal" closedby="any" aria-labelledby="compose-title">
+    <div class="modal-head">
+      <h4 id="compose-title">写短信</h4>
+      <button type="button" class="modal-close" data-close-dialog="compose-dialog" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label for="inp-sms-to">收件人</label>
+        <input type="tel" id="inp-sms-to" placeholder="例如 10001" class="code">
+      </div>
+      <div class="modal-field">
+        <label for="inp-sms-body">短信内容</label>
+        <textarea id="inp-sms-body" rows="4" placeholder="输入短信内容"></textarea>
+      </div>
+    </div>
+    <form method="dialog" class="modal-foot">
+      <button type="submit" value="cancel" class="cbi-button" autofocus>取消</button>
+      <button type="button" id="btn-send-sms" class="cbi-button cbi-button-apply">发送</button>
+    </form>
+  </dialog>
+
+  <!-- Action Confirmation / Preview Dialog -->
+  <dialog id="action-dialog" class="argon-modal" closedby="any" aria-labelledby="action-title">
+    <div class="modal-head">
+      <h4 id="action-title">确认操作</h4>
+      <button type="button" class="modal-close" data-close-dialog="action-dialog" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p id="action-summary" class="modal-summary"></p>
+      <div class="modal-code">
+        <div class="modal-code-label">对应 ubus 命令</div>
+        <pre id="action-cmd" class="code"></pre>
+      </div>
+      <div id="action-result" class="alert-message notice" hidden></div>
+    </div>
+    <form method="dialog" class="modal-foot">
+      <button type="submit" value="cancel" id="action-cancel" class="cbi-button" autofocus>取消</button>
+      <button type="button" id="action-confirm" class="cbi-button cbi-button-apply">确认</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="argon-toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

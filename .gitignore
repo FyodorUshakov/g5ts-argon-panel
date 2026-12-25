@@ -1,0 +1,25 @@
+# Build outputs
+*.exe
+zte-g5ts-panel
+zte-g5ts-panel-*
+g5ts-argon-panel
+g5ts-argon-panel-*
+g5ts_panel
+g5ts_panel.*
+
+# Local runtime state & secrets
+*_state.json
+*.tmp
+.env
+
+# External character theme artwork (keep third-party / fanart out of git)
+themes/*.webp
+themes/*.png
+themes/*.jpg
+themes/*.jpeg
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
